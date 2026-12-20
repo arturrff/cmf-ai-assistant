@@ -1,0 +1,71 @@
+name: Build phone APK and watch app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'phone/**'
+      - 'watch/**'
+      - '.github/workflows/**'
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          packages: 'platforms;android-35 build-tools;35.0.0'
+          accept-android-sdk-licenses: true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build phone companion APK
+        working-directory: phone
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CMF-AI-Assistant-phone-debug-apk
+          path: phone/app/build/outputs/apk/debug/app-debug.apk
+
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: fmctools/cmf-watch-sdk
+          path: sdk-repo
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabi
+      - uses: astral-sh/setup-uv@v5
+      - name: Install LLVM
+        run: sudo apt-get update && sudo apt-get install -y llvm
+      - name: Add app to SDK workspace
+        run: |
+          mkdir -p sdk-repo/sdk/examples/cmf-ai-assistant
+          cp -R watch/cmf-ai-assistant/. sdk-repo/sdk/examples/cmf-ai-assistant/
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("sdk-repo/sdk/Cargo.toml")
+          s = p.read_text()
+          member = '"examples/cmf-ai-assistant"'
+          if member not in s:
+              s = s.replace('"examples/hello",', '"examples/hello", ' + member + ',')
+          p.write_text(s)
+          PY
+      - name: Build and package watch app
+        working-directory: sdk-repo
+        run: |
+          chmod +x scripts/build-app
+          scripts/build-app cmf-ai-assistant 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CMF-AI-Assistant-watch-wp2app
+          path: sdk-repo/target/cmf-ai-assistant.wp2app
