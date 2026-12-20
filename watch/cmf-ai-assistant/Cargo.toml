@@ -1,0 +1,11 @@
+[package]
+name = "cmf-ai-assistant"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+cmf-wp2-app = { path = "../../cmf-wp2-app" }
+
+[[bin]]
+name = "cmf-ai-assistant"
+path = "src/main.rs"
